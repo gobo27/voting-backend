@@ -4241,6 +4241,39 @@ async function processCollectedPages(
             transactionStarted = false;
         }
 
+        // Diagnostic-only logging for CV2 combined preview.
+        // Never log JWTs, voter selections, or secret values.
+        if (!counting) {
+            const multiPageEnabled = multiPageCountingEnabled();
+            const countBlockedReasons = [];
+
+            if (!eligible) {
+                countBlockedReasons.push("NO_ELIGIBLE_SELECTIONS");
+            }
+            if (!scanningAllowed) {
+                countBlockedReasons.push("ELECTION_SCANNING_NOT_ALLOWED");
+            }
+            if (!multiPageEnabled) {
+                countBlockedReasons.push("MULTIPAGE_COUNT_FLAG_DISABLED");
+            }
+
+            console.info("MULTIPAGE COUNT DIAGNOSTICS:", {
+                election_id: first.election_id,
+                eligible: Boolean(eligible),
+                scanningAllowed: Boolean(scanningAllowed),
+                election_status: election?.status ?? null,
+                is_current: Number(election?.is_current) === 1,
+                scanning_open: Number(election?.scanning_open) === 1,
+                scanning_closed: Boolean(election?.scanning_closed_at),
+                archived: Boolean(election?.archived_at),
+                multipage_count_enabled: multiPageEnabled,
+                qr_enabled: process.env.OMR_MULTIPAGE_QR_TEST === "true",
+                count_test_enabled: process.env.OMR_MULTIPAGE_COUNT_TEST === "true",
+                counting_enabled: process.env.OMR_COUNTING_ENABLED === "true",
+                disabled_reasons: countBlockedReasons
+            });
+        }
+
         const canConfirm =
             !counting &&
             eligible &&
