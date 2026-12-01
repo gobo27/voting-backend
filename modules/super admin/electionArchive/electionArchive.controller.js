@@ -1,4 +1,3 @@
-
 "use strict";
 
 const db = require("../../../config/db");
@@ -129,6 +128,26 @@ exports.list = async (req, res) => {
                 e.archived_at,
                 e.scanning_open,
                 e.scanning_closed_at,
+                e.voting_closed_at,
+                (SELECT COUNT(*) FROM issued_ballots b
+                 WHERE b.election_id = e.election_id
+                   AND b.status IN ('CAST', 'ISSUED')) AS unresolved_ballots,
+                (SELECT COUNT(*) FROM election_adviser_assignments a
+                 JOIN users u ON u.id = a.adviser_user_id
+                 WHERE a.election_id = e.election_id AND a.is_active = 1
+                   AND u.role = 'adviser') AS active_advisers,
+                (SELECT COUNT(*) FROM election_report_notifications n
+                 WHERE n.election_id = e.election_id) AS report_recipients,
+                (SELECT COUNT(*) FROM election_report_notifications n
+                 WHERE n.election_id = e.election_id AND
+                   (n.status <> 'ACCEPTED' OR NOT EXISTS (
+                     SELECT 1 FROM election_adviser_assignments a
+                     JOIN users u ON u.id = a.adviser_user_id
+                     WHERE a.election_id = e.election_id
+                       AND a.adviser_user_id = n.adviser_user_id
+                       AND a.is_active = 1 AND u.role = 'adviser'
+                   ))) AS unresolved_reports,
+
 
                 (
                     SELECT COUNT(*)
